@@ -343,18 +343,6 @@ a{color:var(--accent)}
     </div>
   </section>
 
-  <section class="card plan" id="plan" data-tab="marketing" data-sub="content">
-    <div class="dayhead"><h2>Контент-план на неделю</h2>
-      <div class="daynav"><select class="inp" id="plan-week" aria-label="Неделя"></select></div></div>
-    <div class="meta" id="plan-meta"></div>
-    <label for="plan-text">План: дни, рубрики, темы рилсов, хуки, сторис, что продаём</label>
-    <textarea id="plan-text" placeholder="Пн — рилс: …, хук: «…»; сторис: …&#10;Вт — …"></textarea>
-    <label for="plan-link">Или ссылка на Google Doc / Google Таблицу (откройте доступ по ссылке)</label>
-    <input type="url" id="plan-link" placeholder="https://docs.google.com/…">
-    <div class="row"><button type="button" class="btn" id="plan-save">Сохранить план</button><span class="meta" id="plan-saved"></span></div>
-    <div id="plan-fb"></div>
-    <p class="note">Разбор от Claude появляется здесь каждый вечер, если план новый или изменился. План — отдельно для каждого проекта (переключатель вверху).</p>
-  </section>
 </div>
 
 <script>
@@ -884,7 +872,7 @@ function showTab(t){
   tab=["summary","marketing","sales"].includes(t)?t:"summary";
   document.querySelectorAll("section[data-tab]").forEach(x=>x.hidden=x.dataset.tab!==tab||(x.dataset.sub&&x.dataset.sub!==sub));
   document.querySelectorAll(".subnav button").forEach(b=>b.classList.toggle("on",b.dataset.sub===sub));
-  $("sub-meta").textContent=sub==="perf"?"реклама, лиды, записи, креативы":"рилсы, сторис, охват, контент-план";
+  $("sub-meta").textContent=sub==="perf"?"реклама, лиды, записи, креативы":"рилсы, сторис, охват";
   try{localStorage.setItem("ps_sub",sub)}catch(e){}
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
   try{const h=tab==="marketing"?(sub==="content"?"content":"performance"):tab;if(location.hash!=="#"+h)history.replaceState(null,"","#"+h)}catch(e){}
@@ -1114,8 +1102,8 @@ function renderPlan(){
     d.appendChild(fbBody(f.text));box.appendChild(d);
   }else if(c.updated){box.appendChild(el("p","note","Разбор появится вечером."))}
 }
-$("plan-week").addEventListener("change",e=>{planWeek=e.target.value;renderPlan()});
-$("plan-save").addEventListener("click",()=>{
+if($("plan-week"))$("plan-week").addEventListener("change",e=>{planWeek=e.target.value;renderPlan()});
+if($("plan-save"))$("plan-save").addEventListener("click",()=>{
   const text=$("plan-text").value.trim(),link=$("plan-link").value.trim();
   if(!text&&!link&&!content[planWeek+"|"+proj]){$("plan-saved").textContent="Вставьте план или ссылку.";return}
   const k=planWeek+"|"+proj,ts=new Date(Date.now()+5*3600e3).toISOString().slice(0,19);
@@ -1155,7 +1143,7 @@ function apply(p){
   PAY=p; cfg=p.cfg||{};
   $("updated").textContent=p.updated?"Обновлено "+new Date(p.updated).toLocaleString("ru-RU",{timeZone:"Asia/Almaty",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
   $("proj-link").hidden=!p.yq;
-  useProj(PAGE_PROJ); renderTasks(); renderTaskChart(); loadChecks(); loadFeedback();
+  useProj(PAGE_PROJ); renderTasks(); renderTaskChart(); loadChecks();
   showTab(location.hash.slice(1)||"summary");
 }
 async function unlock(pw,remember){
