@@ -951,7 +951,10 @@ function renderPickers(){const r=perRange(),t=astanaToday();
   })}
 
 /* ---------- курс ---------- */
-function fxOf(d){const F=PAY&&PAY.fx;if(!F)return null;return (F.kaspi&&F.kaspi[d])||(F.daily&&F.daily[d])||(F.monthly&&F.monthly[d.slice(0,7)])||null}
+let FXK=null,FXP=null;
+function fxOf(d){const F=PAY&&PAY.fx;if(!F)return null;const v=(F.kaspi&&F.kaspi[d])||(F.daily&&F.daily[d])||(F.monthly&&F.monthly[d.slice(0,7)]);if(v)return v;
+  if(FXP!==PAY){FXP=PAY;FXK=Object.keys(F.daily||{}).sort()}let lo=0,hi=FXK.length-1,r=null;while(lo<=hi){const m=(lo+hi)>>1;if(FXK[m]<=d){r=FXK[m];lo=m+1}else hi=m-1}
+  return r?F.daily[r]:null}
 function fxSrc(a,b){const F=PAY&&PAY.fx;if(!F)return "";let k=0,n=0;for(let d=a;d<=b;d=addDays(d,1)){n++;if(F.kaspi&&F.kaspi[d])k++}
   return k===n?"курс продажи Kaspi":k?"курс продажи Kaspi, где он записан, иначе официальный курс Нацбанка":"официальный курс Нацбанка РК"}
 
