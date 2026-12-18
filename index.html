@@ -243,7 +243,7 @@ a{color:var(--accent)}
 <div class="wrap">
   <header>
     <h1><span id="proj-name">PianoSoul</span> <small id="proj-sub" class="sub">школа фортепиано для взрослых</small></h1>
-    <a class="projlink" id="proj-link" href="yqylas.html"><img id="proj-link-ico" src="favicon-yq.png" alt="" width="20" height="20"><span id="proj-link-txt">Yqylas Dombyra School</span> →</a>
+    <span id="proj-link" hidden style="display:none"></span>
     <div class="meta" id="updated">Данные загружаются…</div>
   </header>
   <nav class="tabs" id="tabs" aria-label="Разделы"><button type="button" data-tab="summary" class="on">Общий</button><button type="button" data-tab="marketing">Маркетинг</button><button type="button" data-tab="sales">Продажи</button><button type="button" data-tab="strategy">Стратегия</button></nav>
@@ -391,6 +391,7 @@ a{color:var(--accent)}
 <script>
 (function(){
 "use strict";
+const TPROJ=(document.querySelector('meta[name="proj"]')||{}).content==="yq"?"yq":"ps";
 const DAILY=[
  {id:"ads",t:"10:00",x:"Реклама: расход, лиды, CPL по креативам; лиды и записи в amoCRM",p:"ps"},
  {id:"off",t:"10:00",x:"Отключить креативы по правилу отключения",p:"ps"},
@@ -427,9 +428,15 @@ function ddmm(s){return s.slice(8,10)+"."+s.slice(5,7)}
 let tpl=null, editing=null;
 const WD=["","понедельник","вторник","среда","четверг","пятница","суббота","воскресенье"];
 function T(){return tpl||{daily:DAILY,week:WEEK}}
-function baseTasks(s){const w=weekday(s);if(w>5)return [];const t=T();return t.daily.concat(((t.week||{})[w]||[]).map(x=>Object.assign({t:"неделя",p:"wk"},x)))}
-function extrasOf(s){return ((checks[s]&&checks[s].extra)||[]).map(x=>Object.assign({p:"all"},x,{t:"доп.",extra:true}))}
-function tasksFor(s){return baseTasks(s).concat(extrasOf(s))}
+function isYqT(x){return x.p==="yq"||x.id==="w_yq"}
+function ownsT(x,isWeek,P){return P==="yq"?isYqT(x):!isYqT(x)}
+function baseTasks(s,P){P=P||TPROJ;const w=weekday(s);if(w>5)return [];const t=T();
+  const cp=x=>P==="yq"&&!isYqT(x)?Object.assign({},x,{id:"yq_"+x.id,shared:true}):Object.assign({},x);
+  const d=t.daily.filter(x=>P==="yq"?x.p!=="ps":x.p!=="yq").map(cp);
+  const wk=((t.week||{})[w]||[]).filter(x=>P==="yq"||!isYqT(x)).map(cp).map(x=>Object.assign({t:"неделя"},x,{p:"wk"}));
+  return d.concat(wk)}
+function extrasOf(s,P){P=P||TPROJ;return ((checks[s]&&checks[s].extra)||[]).filter(x=>P==="yq"?x.p==="yq":x.p!=="yq").map(x=>Object.assign({p:"all"},x,{t:"доп.",extra:true}))}
+function tasksFor(s,P){return baseTasks(s,P).concat(extrasOf(s,P))}
 function newId(){return "x"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
 
 let PAY=null, proj="ps", period="7", db=null, cfg={}, canWrite=true, daily=[], creatives=null, reels=[], checks={}, day=astanaToday(), writing=Promise.resolve(), content={}, feedback={}, PW="", planWeek=null;
@@ -470,7 +477,8 @@ function renderTasks(){
     const f=el("form","addrow");f.id="add-form";
     const inp=el("input","inp");inp.id="add-text";inp.placeholder="Допзадача на этот день";inp.maxLength=140;inp.setAttribute("aria-label","Текст допзадачи");
     const btn=el("button","btn","Добавить");btn.type="submit";
-    f.append(inp,projSelect("all","add-proj"),btn);
+    const sel=TPROJ==="yq"?projSelect("yq","add-proj"):projSelect("all","add-proj");if(TPROJ==="yq")sel.hidden=true;else[...sel.options].forEach(o=>{if(o.value==="yq")o.remove()});
+    f.append(inp,sel,btn);
     f.addEventListener("submit",e=>{e.preventDefault();const x=inp.value.trim();if(!x)return;addExtra(x,$("add-proj").value)});
     list.appendChild(f);
   }
@@ -481,7 +489,7 @@ function renderTasks(){
   else $("task-note").textContent="Галочки и допзадачи сохраняются сразу в Google Таблицу и видны Алишеру.";
 }
 function saveDay(d){
-  const ts=tasksFor(d), cur=(checks[d]&&checks[d].done)||{}, extra=(checks[d]&&checks[d].extra)||[];
+  const ts=tasksFor(d,"ps").concat(tasksFor(d,"yq")), cur=(checks[d]&&checks[d].done)||{}, extra=(checks[d]&&checks[d].extra)||[];
   const doneT=ts.filter(t=>cur[t.id]);
   post({date:d,done:cur,extra:extra,total:ts.length,count:doneT.length,names:doneT.map(t=>t.x)},"Изменение не сохранилось. Проверьте интернет и повторите.");
 }
@@ -505,21 +513,21 @@ function removeExtra(id){
 }
 
 /* ---------- редактор общего списка ---------- */
-function startEdit(){const t=T();editing={daily:t.daily.map(x=>Object.assign({},x)),week:{}};for(let i=1;i<=5;i++)editing.week[i]=((t.week||{})[i]||[]).map(x=>Object.assign({},x));renderTasks()}
+function startEdit(){const t=T();editing={daily:t.daily.filter(x=>ownsT(x,false,TPROJ)).map(x=>Object.assign({},x)),week:{}};for(let i=1;i<=5;i++)editing.week[i]=((t.week||{})[i]||[]).filter(x=>ownsT(x,true,TPROJ)).map(x=>Object.assign({},x));renderTasks()}
 function renderEditor(){
   const list=$("task-list"); list.textContent="";
-  list.appendChild(el("p","meta","Это общий список: изменения применятся ко всем дням. Разовые задачи добавляйте как допзадачи."));
+  list.appendChild(el("p","meta",TPROJ==="yq"?"Список задач Yqylas: изменения применятся ко всем дням. Общие задачи маркетолога (без метки) меняются в кабинете PianoSoul. Разовые задачи добавляйте как допзадачи.":"Это общий список: изменения применятся ко всем дням. Разовые задачи добавляйте как допзадачи."));
   const section=(title,arr,withTime,withProj)=>{
     list.appendChild(el("div","group",title));
     arr.forEach((t,i)=>{
       const row=el("div","erow");
       if(withTime){const tm=el("input","inp time");tm.value=t.t||"";tm.placeholder="время";tm.setAttribute("aria-label","Время");tm.addEventListener("input",()=>{t.t=tm.value});row.appendChild(tm)}
       const tx=el("input","inp grow");tx.value=t.x;tx.setAttribute("aria-label","Задача");tx.addEventListener("input",()=>{t.x=tx.value});row.appendChild(tx);
-      if(withProj){const ps=projSelect(t.p||"all");ps.setAttribute("aria-label","Проект");ps.addEventListener("change",()=>{t.p=ps.value});row.appendChild(ps)}
+      if(withProj&&TPROJ!=="yq"){const ps=projSelect(t.p||"all");[...ps.options].forEach(o=>{if(o.value==="yq")o.remove()});ps.setAttribute("aria-label","Проект");ps.addEventListener("change",()=>{t.p=ps.value});row.appendChild(ps)}
       const del=el("button","del","×");del.type="button";del.title="Удалить";del.setAttribute("aria-label","Удалить: "+t.x);del.addEventListener("click",()=>{arr.splice(i,1);renderEditor()});row.appendChild(del);
       list.appendChild(row);
     });
-    const add=el("button","btn ghost","+ Добавить задачу");add.type="button";add.addEventListener("click",()=>{arr.push(withProj?{id:newId(),t:"",x:"",p:"all"}:{id:newId(),x:""});renderEditor();const ins=list.querySelectorAll(".erow input.grow");if(ins.length)ins[ins.length-1].focus()});
+    const add=el("button","btn ghost","+ Добавить задачу");add.type="button";add.addEventListener("click",()=>{arr.push(withProj?{id:newId(),t:"",x:"",p:TPROJ==="yq"?"yq":"all"}:Object.assign({id:newId(),x:""},TPROJ==="yq"?{p:"yq"}:{}));renderEditor();const ins=list.querySelectorAll(".erow input.grow");if(ins.length)ins[ins.length-1].focus()});
     list.appendChild(add);
   };
   section("Каждый день",editing.daily,true,true);
@@ -529,7 +537,9 @@ function renderEditor(){
   const save=el("button","btn","Сохранить список");save.type="button";
   save.addEventListener("click",()=>{
     const clean=a=>a.filter(t=>(t.x||"").trim()).map(t=>Object.assign({},t,{x:t.x.trim(),t:(t.t||"").trim()}));
-    const nt={daily:clean(editing.daily),week:{}};for(let i=1;i<=5;i++){const c=clean(editing.week[i]).map(t=>({id:t.id,x:t.x}));if(c.length)nt.week[i]=c}
+    const T0=T(),keepD=T0.daily.filter(x=>!ownsT(x,false,TPROJ));
+    const nt={daily:TPROJ==="yq"?keepD.concat(clean(editing.daily)):clean(editing.daily).concat(keepD),week:{}};
+    for(let i=1;i<=5;i++){const keepW=((T0.week||{})[i]||[]).filter(x=>!ownsT(x,true,TPROJ));const c=clean(editing.week[i]).map(t=>Object.assign({id:t.id,x:t.x},t.p==="yq"?{p:"yq"}:{}));const all=TPROJ==="yq"?keepW.concat(c):c.concat(keepW);if(all.length)nt.week[i]=all}
     tpl=nt;editing=null;refreshAfter();post({action:"template",template:nt},"Список задач не сохранился. Проверьте интернет и сохраните ещё раз.");
   });
   const cancel=el("button","btn ghost","Отмена");cancel.type="button";cancel.addEventListener("click",()=>{editing=null;renderTasks()});
@@ -1379,7 +1389,7 @@ $("proj-link").addEventListener("click",e=>{e.currentTarget.href=e.currentTarget
 function apply(p){
   PAY=p; cfg=p.cfg||{};
   $("updated").textContent=p.updated?"Обновлено "+new Date(p.updated).toLocaleString("ru-RU",{timeZone:"Asia/Almaty",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-  $("proj-link").hidden=!p.yq;
+  $("proj-link").hidden=true;
   useProj(PAGE_PROJ); renderTasks(); renderTaskChart(); loadChecks();
   showTab(location.hash.slice(1)||"summary");
 }
