@@ -1038,7 +1038,8 @@ function renderSignals(){
   top.appendChild(el("b",null,S.decision_today?"Сегодня день решений — отключаем и запускаем замену.":"Следующее решение: "+ndl+"."));
   top.appendChild(document.createTextNode(S.prepare?" Подготовить новых роликов: "+S.prepare+" (на каждый креатив «отключить» и «кандидат» — по одной замене).":" Замена пока не нужна."));h.appendChild(top);
   const A=S.avg||{},av=["CTR "+pct(A.ctr),"переход "+(A.lpv!=null?"$"+fmt(A.lpv,2):"—"),"лид Meta "+(A.cpl!=null?"$"+fmt(A.cpl,2):"—")].concat(proj==="ps"?["запись "+(A.rec!=null?"$"+fmt(A.rec,0):"—"),"приход "+(A.came!=null?"$"+fmt(A.came,0):"—")]:[]);
-  h.appendChild(el("p","meta","Цифры в таблице — за 30 дней ("+ddmm(f30)+"–"+ddmm(S.data_to)+"), по каждому креативу. С чем сравниваем — средние по всем активным креативам: "+av.join(" · ")+" (CTR, переход и лид Meta — за 14 дней, "+ddmm(f14)+"–"+ddmm(S.data_to)+"; запись и приход — за 30 дней). «Просадка за 2 дня» — "+ddmm(addDays(S.data_to,-1))+"–"+ddmm(S.data_to)+" против 7 дней до этого."));
+  h.appendChild(el("p","meta","Цифры в таблице — за 30 дней ("+ddmm(f30)+"–"+ddmm(S.data_to)+"), по каждому креативу. С чем сравниваем — средние по всем активным креативам: "+av.join(" · ")+" (CTR, переход и лид Meta — за 14 дней, "+ddmm(f14)+"–"+ddmm(S.data_to)+"; запись и приход — за 30 дней). «Просадка за 2 дня» — "+(S.w2&&S.w2.length?S.w2.map(ddmm).join(", "):ddmm(addDays(S.data_to,-1))+"–"+ddmm(S.data_to))+" против 7 полных дней до этого."));
+  if(S.outage&&S.outage.length)h.appendChild(el("p","meta","⚠️ Неполные дни (реклама стояла): "+S.outage.map(ddmm).join(", ")+" — в просадку не берём."));
   const how=document.createElement("details");how.className="sig-how";how.appendChild(el("summary",null,"Как принимать решение"));
   const ol=document.createElement("ol");
   ["Решения — по понедельникам и четвергам утром. В другие дни ничего не отключаем, только смотрим и готовим ролики.",
